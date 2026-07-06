@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Auth / Usuarios ──────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String
+  role          Role      @default(MEMBER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  gym           Gym?      @relation(fields: [gymId], references: [id])
+  gymId         String?
+  profile       Profile?
+  memberships   Membership[]
+  assignedWorkouts Workout[] @relation("TrainerWorkouts")
+  memberWorkouts   Workout[] @relation("MemberWorkouts")
+  progressLogs  ProgressLog[]
+}
+
+enum Role {
+  GYM_OWNER
+  TRAINER
+  MEMBER
+}
+
+model Profile {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatar        String?
+  phone         String?
+  birthDate     DateTime?
+  weight        Float?
+  height        Float?
+  objectives    String?
+}
+
+// ─── Gym ──────────────────────────────────────────────────────────
+
+model Gym {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  logo          String?
+  plan          Plan      @default(FREE)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  users         User[]
+  exercises     Exercise[]
+  memberships   Membership[]
+}
+
+enum Plan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+// ─── Ejercicios ──────────────────────────────────────────────────
+
+model Exercise {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  muscleGroup   MuscleGroup
+  videoUrl      String?
+  imageUrl      String?
+  isCustom      Boolean   @default(false)
+
+  gym           Gym?      @relation(fields: [gymId], references: [id])
+  gymId         String?
+
+  workoutItems  WorkoutItem[]
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  BICEPS
+  TRICEPS
+  LEGS
+  GLUTES
+  ABS
+  FULL_BODY
+}
+
+// ─── Rutinas ─────────────────────────────────────────────────────
+
+model Workout {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  dayOfWeek     Int?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  trainer       User      @relation("TrainerWorkouts", fields: [trainerId], references: [id])
+  trainerId     String
+  member        User      @relation("MemberWorkouts", fields: [memberId], references: [id])
+  memberId      String
+
+  items         WorkoutItem[]
+  progressLogs  ProgressLog[]
+}
+
+model WorkoutItem {
+  id            String    @id @default(cuid())
+  sets          Int
+  reps          String
+  weight        Float?
+  restSeconds   Int       @default(60)
+  order         Int
+  notes         String?
+
+  workout       Workout   @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  workoutId     String
+  exercise      Exercise  @relation(fields: [exerciseId], references: [id])
+  exerciseId    String
+}
+
+// ─── Progreso ────────────────────────────────────────────────────
+
+model ProgressLog {
+  id            String    @id @default(cuid())
+  date          DateTime  @default(now())
+  completed     Boolean   @default(false)
+  actualSets    Int?
+  actualReps    String?
+  actualWeight  Float?
+  notes         String?
+
+  workout       Workout   @relation(fields: [workoutId], references: [id])
+  workoutId     String
+  user          User      @relation(fields: [userId], references: [id])
+  userId        String
+}
+
+// ─── Membresías ──────────────────────────────────────────────────
+
+model Membership {
+  id            String    @id @default(cuid())
+  startDate     DateTime  @default(now())
+  endDate       DateTime?
+  status        MembershipStatus @default(ACTIVE)
+
+  user          User      @relation(fields: [userId], references: [id])
+  userId        String
+  gym           Gym       @relation(fields: [gymId], references: [id])
+  gymId         String
+}
+
+enum MembershipStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
